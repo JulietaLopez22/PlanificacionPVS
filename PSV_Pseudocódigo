@@ -1,0 +1,217 @@
+Algoritmo PVS
+	Definir n, V, S, i, k, t, opcion, terminados, numListos, tam Como Entero
+	Definir candidato, elegida, h, sig Como Entero
+	Definir llegada, rafaga, u, r, restante, saltos, llegadaListo Como Entero
+	Definir inicio, tFin, estado, ventana, enVentana Como Entero
+	Definir costoH, costoE, sumEspera, sumRetorno Como Real
+	Definir nombre, gantt Como Caracter
+	
+	Dimension nombre[20], llegada[20], rafaga[20], u[20], r[20]
+	Dimension restante[20], saltos[20], llegadaListo[20]
+	Dimension inicio[20], tFin[20], estado[20]
+	Dimension ventana[20], enVentana[20]
+	
+	Escribir "PVS - Planificacion por Ventana y Saltos"
+	Escribir "1. Cargar ejemplo (V=3, S=2)"
+	Escribir "2. Capturar datos"
+	Leer opcion
+	
+	Si opcion = 1 Entonces
+		n <- 7
+		V <- 3
+		S <- 2
+		
+		nombre[1] <-"A"
+		llegada[1] <- 0
+		rafaga[1] <-6
+		u[1] <- 2
+		r[1] <- 0
+		
+		nombre[2] <-"B"
+		llegada[2] <-1
+		rafaga[2] <-2
+		u[2] <- 2
+		r[2] <- 0
+		
+		nombre[3] <- "C"
+		llegada[3]<- 2
+		rafaga[3]<- 4
+		u[3] <- 1
+		r[3] <- 0
+		
+		nombre[4] <- "D"
+		llegada[4] <-3
+		rafaga[4] <-1
+		u[4] <- 3
+		r[4] <- 0
+		
+		nombre[5] <- "E1"
+		llegada[5] <-4
+		rafaga[5] <-2
+		u[5] <- 2
+		r[5] <- 1
+		
+		nombre[6] <-"E2"
+		llegada[6] <- 4
+		rafaga[6] <- 1
+		u[6] <- 2
+		r[6] <- 1
+		
+		nombre[7] <-"F"
+		llegada[7] <- 8
+		rafaga[7] <- 1
+		u[7] <- 1
+		r[7] <- 0
+	Sino
+		Escribir "Numero de hebras (maximo 20):"
+		Leer n
+		Para i <-1 Hasta n Con Paso 1 Hacer
+			Escribir "Hebra ", i
+			Escribir "  Nombre:"
+			Leer nombre[i]
+			Escribir "  Llegada:"
+			Leer llegada[i]
+			Escribir "  Rafaga:"
+			Leer rafaga[i]
+			Escribir "  u (1=sistema, 2=usuario, 3=invitado):"
+			Leer u[i]
+			Escribir "  r (recursos exclusivos que retiene):"
+			Leer r[i]
+		FinPara
+		Escribir "V (tamano de la ventana, >= 1):"
+		Leer V
+		Escribir "S (saltos maximos, >= 0):"
+		Leer S
+	FinSi
+	
+	Para i <- 1 Hasta n Con Paso 1 Hacer
+		restante[i] <-rafaga[i]
+		saltos[i] <-0
+		llegadaListo[i] <- llegada[i]
+		inicio[i] <- -1
+		tFin[i] <- -1
+		estado[i] <-0
+	FinPara
+	
+	t <- 0
+	terminados <-0
+	gantt <- ""
+	
+	Mientras terminados < n Hacer
+		
+		numListos <- 0
+		Para i <- 1 Hasta n Con Paso 1 Hacer
+			Si estado[i] = 0 Y llegada[i] <= t Entonces
+				estado[i] <-1
+				saltos[i] <- 0
+				llegadaListo[i] <- llegada[i]
+			FinSi
+			Si estado[i] = 1 Entonces
+				numListos <-numListos + 1
+			FinSi
+		FinPara
+		
+		Si numListos = 0 Entonces
+			sig <- 999999
+			Para i <-1 Hasta n Con Paso 1 Hacer
+				Si estado[i] = 0 Y llegada[i] < sig Entonces
+					sig <- llegada[i]
+				FinSi
+			FinPara
+			t <- sig
+		Sino
+			// 1.as primeras 5 de la fila
+			Si numListos < V Entonces
+				tam <- numListos
+			Sino
+				tam <-V
+			FinSi
+			
+			Para i<- 1 Hasta n Con Paso 1 Hacer
+				enVentana[i] <- 0
+			FinPara
+			
+			Para k <-1 Hasta tam Con Paso 1 Hacer
+				candidato <- 0
+				Para i <-1 Hasta n Con Paso 1 Hacer
+					Si estado[i] = 1 Y enVentana[i] = 0 Entonces
+						Si candidato = 0 Entonces
+							candidato <- i
+						Sino
+							Si llegadaListo[i] < llegadaListo[candidato] Entonces
+								candidato <- i
+							FinSi
+						FinSi
+					FinSi
+				FinPara
+				ventana[k] <-candidato
+				enVentana[candidato]<- 1
+			FinPara
+			
+			// 2.saltos >= S
+			elegida <- 0
+			Para k <- 1 Hasta tam Con Paso 1 Hacer
+				h <- ventana[k]
+				Si saltos[h] >= S Entonces
+					Si elegida = 0 Entonces
+						elegida <- h
+					Sino
+						Si saltos[h] > saltos[elegida] Entonces
+							elegida <- h
+						FinSi
+					FinSi
+				FinSi
+			FinPara
+			
+			// 3.menor costo C = (R*u)/(1+r)
+			Si elegida = 0 Entonces
+				elegida <-ventana[1]
+				Para k <-2 Hasta tam Con Paso 1 Hacer
+					h <- ventana[k]
+					costoH <-(restante[h] * u[h]) / (1 + r[h])
+					costoE <-(restante[elegida]*u[elegida]) / (1 + r[elegida])
+					Si costoH < costoE Entonces
+						elegida <- h
+					FinSi
+				FinPara
+			FinSi
+			
+			// 4. Las no elegidas de la ventana ganan
+			Para k <- 1 Hasta tam Con Paso 1 Hacer
+				h <- ventana[k]
+				Si h <> elegida Entonces
+					saltos[h] <-saltos[h] + 1
+				FinSi
+			FinPara
+			
+			// 5. Ejecutar hasta terminar (no apropiativo)
+			inicio[elegida] <-t
+			t <- t +restante[elegida]
+			restante[elegida]<- 0
+			tFin[elegida] <- t
+			estado[elegida] <- 2
+			terminados <-terminados + 1
+			gantt <-gantt + nombre[elegida] + "(" + ConvertirATexto(inicio[elegida]) + "-" + ConvertirATexto(tFin[elegida]) + ") "
+		FinSi
+	FinMientras
+	
+	// RESULTADOS 
+	Escribir ""
+	Escribir " PVS (V = ", V, ", S = ", S, ") ====="
+	Escribir "Orden de ejecucion:"
+	Escribir gantt
+	Escribir ""
+	Escribir "Hebra  Llegada  Rafaga  Inicio  Fin  Retorno  Espera"
+	
+	sumEspera <- 0
+	sumRetorno <- 0
+	Para i <- 1 Hasta n Con Paso 1 Hacer
+		Escribir nombre[i], "      ", llegada[i], "        ", rafaga[i], "       ", inicio[i], "       ", tFin[i], "     ", tFin[i] - llegada[i], "        ", tFin[i] - llegada[i] - rafaga[i]
+		sumEspera <- sumEspera + (tFin[i] - llegada[i] - rafaga[i])
+		sumRetorno <- sumRetorno + (tFin[i] - llegada[i])
+	FinPara
+	
+	Escribir ""
+	Escribir "Tiempo promedio de espera:  ", sumEspera / n
+	Escribir "Tiempo promedio de retorno: ", sumRetorno / n
+FinAlgoritmo
